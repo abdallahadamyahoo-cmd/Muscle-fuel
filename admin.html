@@ -11,6 +11,12 @@
             width: 100%; padding: 12px; margin: 8px 0 16px; background: #0a0a0a;
             border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box;
         }
+        .upload-box {
+            border: 2px dashed #22c55e; background: #0a0a0a; padding: 18px;
+            border-radius: 12px; text-align: center; cursor: pointer; margin: 8px 0 16px;
+        }
+        .upload-box:hover { background: #111; }
+        #imgPreview { max-width: 100%; max-height: 180px; border-radius: 10px; margin-top: 10px; display: none; }
         .admin-item { display: flex; justify-content: space-between; align-items: center; background: #0a0a0a; padding: 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #222; }
         .del-btn { background: #ef4444; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
     </style>
@@ -47,11 +53,19 @@
             <option value="vitamins">فيتامينات وصحة (Health & Immunity)</option>
         </select>
         <input type="number" id="pPrice" placeholder="السعر بالجنيه (مثال: 2500)">
-        <input type="text" id="pImg" placeholder="رابط صورة المنتج (اختياري - لو فاضي هيحط صورة افتراضية)">
+
+        <!-- زرار اختيار الصورة من الجهاز مباشرة -->
+        <div class="upload-box" onclick="document.getElementById('pImgFile').click()">
+            <span style="color:#22c55e; font-weight:bold;">📸 اضغط هنا لاختيار صورة المنتج من جهازك</span>
+            <div style="color:#777; font-size:12px; margin-top:4px;">هيتم ضغط الصورة وتجهيزها أوتوماتيك</div>
+            <input type="file" id="pImgFile" accept="image/*" style="display:none;" onchange="handleImageSelect(event)">
+            <img id="imgPreview" alt="معاينة الصورة">
+        </div>
+
         <textarea id="pDescAr" rows="2" placeholder="وصف المنتج بالعربي"></textarea>
         <textarea id="pDescEn" rows="2" placeholder="Product Description in English"></textarea>
 
-        <button class="btn-primary" style="width:100%;" onclick="addProduct()">+ نشر المنتج في المتجر</button>
+        <button class="btn-primary" id="publishBtn" style="width:100%;" onclick="addProduct()">+ نشر المنتج في المتجر</button>
 
         <h3 style="margin-top:30px; color:#fff;">المنتجات الموجودة حالياً في قاعدة البيانات</h3>
         <div id="adminProductsList">جاري التحميل...</div>
@@ -75,6 +89,38 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
+
+        let compressedImageBase64 = "";
+
+        // ضغط الصورة وتحويلها فور اختيارها من الموبايل
+        window.handleImageSelect = (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement("canvas");
+                    const MAX_WIDTH = 800;
+                    const scale = Math.min(1, MAX_WIDTH / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    // تحويل الصورة لـ JPEG مضغوطة بجودة ممتازة
+                    compressedImageBase64 = canvas.toDataURL("image/jpeg", 0.75);
+
+                    const preview = document.getElementById("imgPreview");
+                    preview.src = compressedImageBase64;
+                    preview.style.display = "inline-block";
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
 
         onAuthStateChanged(auth, (user) => {
             if (user) {
@@ -104,19 +150,39 @@
             const nameEn = document.getElementById('pNameEn').value.trim();
             const category = document.getElementById('pCat').value;
             const price = Number(document.getElementById('pPrice').value);
-            const img = document.getElementById('pImg').value.trim();
             const descAr = document.getElementById('pDescAr').value.trim();
             const descEn = document.getElementById('pDescEn').value.trim();
 
             if (!nameAr || !nameEn || !price) return alert("اكتب اسم المنتج بالعربي والإنجليزي والسعر!");
 
-            await addDoc(collection(db, "products"), {
-                nameAr, nameEn, category, price, img, descAr, descEn, createdAt: Date.now()
-            });
+            const btn = document.getElementById('publishBtn');
+            btn.disabled = true;
+            btn.textContent = "جاري النشر...";
 
-            alert("تم نشر المنتج في المتجر بنجاح! 🔥");
-            document.querySelectorAll('#adminPanel input, #adminPanel textarea').forEach(el => el.value = '');
-            loadAdminProducts();
+            try {
+                await addDoc(collection(db, "products"), {
+                    nameAr,
+                    nameEn,
+                    category,
+                    price,
+                    img: compressedImageBase64,
+                    descAr,
+                    descEn,
+                    createdAt: Date.now()
+                });
+
+                alert("تم نشر المنتج بالصورة في المتجر بنجاح! 🔥");
+                document.querySelectorAll('#adminPanel input:not([type="file"]), #adminPanel textarea').forEach(el => el.value = '');
+                document.getElementById('pImgFile').value = '';
+                document.getElementById('imgPreview').style.display = 'none';
+                compressedImageBase64 = "";
+                loadAdminProducts();
+            } catch (err) {
+                alert("حصل خطأ أثناء النشر: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "+ نشر المنتج في المتجر";
+            }
         };
 
         window.loadAdminProducts = async () => {
@@ -129,11 +195,15 @@
             list.innerHTML = "";
             snap.forEach(d => {
                 const p = d.data();
+                const thumb = p.img ? `<img src="${p.img}" style="width:45px;height:45px;object-fit:cover;border-radius:8px;margin-left:10px;">` : "";
                 list.innerHTML += `
                     <div class="admin-item">
-                        <div>
-                            <strong style="color:#fff;">${p.nameAr}</strong>
-                            <div style="color:#22c55e; font-size:13px;">${p.price} EGP</div>
+                        <div style="display:flex;align-items:center;">
+                            ${thumb}
+                            <div>
+                                <strong style="color:#fff;">${p.nameAr}</strong>
+                                <div style="color:#22c55e; font-size:13px;">${p.price} EGP</div>
+                            </div>
                         </div>
                         <button class="del-btn" onclick="deleteProduct('${d.id}')">حذف</button>
                     </div>`;

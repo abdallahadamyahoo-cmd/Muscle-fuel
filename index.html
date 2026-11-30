@@ -74,6 +74,21 @@
             </p>
         </div>
     </div>
+        <!-- نافذة تفاصيل المنتج -->
+    <div id="productModal" class="modal">
+        <div class="modal-content" style="max-width: 500px; text-align: right;">
+            <span class="close" onclick="closeProductModal()">&times;</span>
+            <div id="productDetailImg" style="margin-bottom: 15px; text-align: center;"></div>
+            <span id="productDetailCat" class="badge"></span>
+            <h2 id="productDetailName" style="margin: 10px 0; color: #fff;"></h2>
+            <p id="productDetailDesc" style="color: #bbb; line-height: 1.6; font-size: 15px;"></p>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 15px; border-top: 1px solid #222;">
+                <span id="productDetailPrice" class="price" style="font-size: 22px;"></span>
+                <button id="productDetailAddBtn" class="btn-primary"></button>
+            </div>
+        </div>
+    </div>
+
 
     <script type="module" src="app.js"></script>
 </body>

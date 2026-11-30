@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم | MUSCLE FUEL</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .admin-box { max-width: 600px; margin: 40px auto; background: #141414; padding: 25px; border-radius: 16px; border: 1px solid #222; }
+        .admin-box input, .admin-box select, .admin-box textarea {
+            width: 100%; padding: 12px; margin: 8px 0 16px; background: #0a0a0a;
+            border: 1px solid #333; color: #fff; border-radius: 8px; box-sizing: border-box;
+        }
+        .admin-item { display: flex; justify-content: space-between; align-items: center; background: #0a0a0a; padding: 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #222; }
+        .del-btn { background: #ef4444; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">MUSCLE <span>FUEL</span> <small style="font-size:12px;color:#888;">ADMIN</small></div>
+        <a href="index.html" class="btn-outline" style="text-decoration:none;">العودة للمتجر</a>
+    </header>
+
+    <!-- شاشة تسجيل دخول الأدمن -->
+    <div id="adminLoginBox" class="admin-box">
+        <h2 style="color:#22c55e; margin-top:0;">دخول صاحب المتجر</h2>
+        <p style="color:#aaa; font-size:14px;">سجل الدخول بحساب الإدارة لإضافة أو حذف المنتجات</p>
+        <input type="email" id="adminEmail" placeholder="البريد الإلكتروني للإدارة">
+        <input type="password" id="adminPass" placeholder="كلمة المرور">
+        <button class="btn-primary" style="width:100%;" onclick="adminLogin()">تسجيل الدخول</button>
+    </div>
+
+    <!-- لوحة إضافة وإدارة المنتجات -->
+    <div id="adminPanel" class="admin-box" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 style="color:#22c55e; margin:0;">إضافة منتج جديد</h2>
+            <button class="btn-outline" onclick="adminLogout()">خروج</button>
+        </div>
+        <hr style="border-color:#222; margin:15px 0;">
+
+        <input type="text" id="pNameAr" placeholder="اسم المنتج بالعربي (مثال: واي بروتين ايزوليت)">
+        <input type="text" id="pNameEn" placeholder="Product Name in English (e.g. Whey Protein Isolate)">
+        <select id="pCat">
+            <option value="protein">بروتين (Protein)</option>
+            <option value="creatine">كرياتين (Creatine)</option>
+            <option value="preworkout">باور (Pre-Workout)</option>
+            <option value="vitamins">فيتامينات وصحة (Health & Immunity)</option>
+        </select>
+        <input type="number" id="pPrice" placeholder="السعر بالجنيه (مثال: 2500)">
+        <input type="text" id="pImg" placeholder="رابط صورة المنتج (اختياري - لو فاضي هيحط صورة افتراضية)">
+        <textarea id="pDescAr" rows="2" placeholder="وصف المنتج بالعربي"></textarea>
+        <textarea id="pDescEn" rows="2" placeholder="Product Description in English"></textarea>
+
+        <button class="btn-primary" style="width:100%;" onclick="addProduct()">+ نشر المنتج في المتجر</button>
+
+        <h3 style="margin-top:30px; color:#fff;">المنتجات الموجودة حالياً في قاعدة البيانات</h3>
+        <div id="adminProductsList">جاري التحميل...</div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB8UQELMno6dAC5XzDVQaS-HzK3FK7dNTY",
+            authDomain: "muscle-feul.firebaseapp.com",
+            projectId: "muscle-feul",
+            storageBucket: "muscle-feul.firebasestorage.app",
+            messagingSenderId: "410561370398",
+            appId: "1:410561370398:web:6892eac328b6374a66510f",
+            measurementId: "G-XS67WM5WY8"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                document.getElementById('adminLoginBox').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                loadAdminProducts();
+            } else {
+                document.getElementById('adminLoginBox').style.display = 'block';
+                document.getElementById('adminPanel').style.display = 'none';
+            }
+        });
+
+        window.adminLogin = async () => {
+            const email = document.getElementById('adminEmail').value;
+            const pass = document.getElementById('adminPass').value;
+            try {
+                await signInWithEmailAndPassword(auth, email, pass);
+            } catch (e) {
+                alert("بيانات الدخول غير صحيحة: " + e.message);
+            }
+        };
+
+        window.adminLogout = () => signOut(auth);
+
+        window.addProduct = async () => {
+            const nameAr = document.getElementById('pNameAr').value.trim();
+            const nameEn = document.getElementById('pNameEn').value.trim();
+            const category = document.getElementById('pCat').value;
+            const price = Number(document.getElementById('pPrice').value);
+            const img = document.getElementById('pImg').value.trim();
+            const descAr = document.getElementById('pDescAr').value.trim();
+            const descEn = document.getElementById('pDescEn').value.trim();
+
+            if (!nameAr || !nameEn || !price) return alert("اكتب اسم المنتج بالعربي والإنجليزي والسعر!");
+
+            await addDoc(collection(db, "products"), {
+                nameAr, nameEn, category, price, img, descAr, descEn, createdAt: Date.now()
+            });
+
+            alert("تم نشر المنتج في المتجر بنجاح! 🔥");
+            document.querySelectorAll('#adminPanel input, #adminPanel textarea').forEach(el => el.value = '');
+            loadAdminProducts();
+        };
+
+        window.loadAdminProducts = async () => {
+            const list = document.getElementById('adminProductsList');
+            const snap = await getDocs(collection(db, "products"));
+            if (snap.empty) {
+                list.innerHTML = "<p style='color:#777;'>مفيش منتجات مضافة من لوحة التحكم لسه.</p>";
+                return;
+            }
+            list.innerHTML = "";
+            snap.forEach(d => {
+                const p = d.data();
+                list.innerHTML += `
+                    <div class="admin-item">
+                        <div>
+                            <strong style="color:#fff;">${p.nameAr}</strong>
+                            <div style="color:#22c55e; font-size:13px;">${p.price} EGP</div>
+                        </div>
+                        <button class="del-btn" onclick="deleteProduct('${d.id}')">حذف</button>
+                    </div>`;
+            });
+        };
+
+        window.deleteProduct = async (id) => {
+            if (!confirm("متأكد إنك عاوز تمسح المنتج ده؟")) return;
+            await deleteDoc(doc(db, "products", id));
+            loadAdminProducts();
+        };
+    </script>
+</body>
+</html>

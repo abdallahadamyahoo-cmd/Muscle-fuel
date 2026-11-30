@@ -33,7 +33,10 @@ const translations = {
         registerNow: "سجل حساب جديد",
         addToCart: "أضف للسلة +",
         currency: "ج.م",
-        langBtnText: "EN"
+        langBtnText: "EN",
+        rights: "© 2026 MUSCLE FUEL. جميع الحقوق محفوظة.",
+        devBy: "برمجة وتطوير",
+        devName: "عبدالله عاطف"
     },
     en: {
         login: "Login",
@@ -56,7 +59,10 @@ const translations = {
         registerNow: "Register Now",
         addToCart: "Add to Cart +",
         currency: "EGP",
-        langBtnText: "عربي"
+        langBtnText: "عربي",
+        rights: "© 2026 MUSCLE FUEL. All rights reserved.",
+        devBy: "Developed by",
+        devName: "Abdallah Atef"
     }
 };
 
@@ -129,24 +135,20 @@ function toggleLanguage() {
     currentLang = currentLang === "ar" ? "en" : "ar";
     const t = translations[currentLang];
 
-    // تغيير اتجاه الصفحة
     document.documentElement.lang = currentLang;
     document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
     document.getElementById("lang-btn").textContent = t.langBtnText;
 
-    // ترجمة النصوص الثابتة
     document.querySelectorAll("[data-i18n]").forEach(el => {
         const key = el.getAttribute("data-i18n");
         if (t[key]) el.textContent = t[key];
     });
 
-    // ترجمة خانات الإدخال
     document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
         const key = el.getAttribute("data-i18n-placeholder");
         if (t[key]) el.placeholder = t[key];
     });
 
-    // إعادة رسم المنتجات والسلة باللغة الجديدة
     renderProducts(activeCategory);
     updateCartUI();
 }

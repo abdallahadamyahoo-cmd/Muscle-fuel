@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MUSCLE FUEL | متجر المكملات الغذائية</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- الشريط العلوي -->
+    <header class="navbar">
+        <div class="logo">MUSCLE <span>FUEL</span></div>
+        <nav class="nav-actions">
+            <button id="lang-btn" class="btn-outline" onclick="toggleLanguage()">EN</button>
+            <button id="login-btn" class="btn-outline" data-i18n="login">تسجيل الدخول</button>
+            <button id="cart-btn" class="btn-primary">
+                <span data-i18n="cart">السلة</span> (<span id="cart-count">0</span>)
+            </button>
+        </nav>
+    </header>
+
+    <!-- واجهة الترحيب -->
+    <section class="hero">
+        <h1 data-i18n="heroTitle">ابني فورمتك بأقوى المكملات الأصلية</h1>
+        <p data-i18n="heroSub">واي بروتين، كرياتين، وبري وورك أوت بأعلى جودة وتوصيل سريع لحد باب البيت</p>
+    </section>
+
+    <!-- قوائم الأقسام -->
+    <section class="categories">
+        <button class="filter-btn active" data-category="all" data-i18n="catAll">جميع المنتجات</button>
+        <button class="filter-btn" data-category="protein" data-i18n="catProtein">بروتين</button>
+        <button class="filter-btn" data-category="creatine" data-i18n="catCreatine">كرياتين</button>
+        <button class="filter-btn" data-category="preworkout" data-i18n="catPre">مكملات الطاقة</button>
+        <button class="filter-btn" data-category="vitamins" data-i18n="catVitamins">فيتامينات وصحة</button>
+    </section>
+
+    <!-- شبكة عرض المنتجات -->
+    <main class="products-container" id="products-list"></main>
+
+    <!-- نافذة سلة المشتريات -->
+    <aside id="cart-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 data-i18n="cartTitle">سلة المشتريات</h2>
+                <button id="close-cart" class="close-btn">&times;</button>
+            </div>
+            <div id="cart-items" class="cart-items">
+                <p class="empty-msg" data-i18n="emptyCart">السلة فاضية حالياً</p>
+            </div>
+            <div class="cart-footer">
+                <div class="total-row">
+                    <span data-i18n="total">الإجمالي:</span>
+                    <span id="cart-total">0 ج.م</span>
+                </div>
+                <button id="checkout-btn" class="btn-primary full-width" data-i18n="checkout">إتمام الطلب (InstaPay)</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- نافذة تسجيل الدخول -->
+    <div id="auth-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="auth-title" data-i18n="login">تسجيل الدخول</h2>
+                <button id="close-auth" class="close-btn">&times;</button>
+            </div>
+            <form id="auth-form">
+                <input type="email" id="auth-email" data-i18n-placeholder="emailPlace" placeholder="البريد الإلكتروني" required>
+                <input type="password" id="auth-password" data-i18n-placeholder="passPlace" placeholder="كلمة المرور" required>
+                <button type="submit" class="btn-primary full-width" data-i18n="enterBtn">دخول</button>
+            </form>
+            <p class="switch-auth"><span data-i18n="noAccount">معندكش حساب؟</span> <a href="#" id="toggle-auth" data-i18n="registerNow">سجل حساب جديد</a></p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

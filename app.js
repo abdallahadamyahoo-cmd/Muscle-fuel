@@ -17,7 +17,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 // حط إيميلك هنا عشان زرار لوحة التحكم يظهرلك إنت بس لما تسجل دخول
-const ADMIN_EMAIL = "YOUR_ADMIN_EMAIL@gmail.com";
+const ADMIN_EMAIL = "abdallahadamyahoo@gmail.com";
 
 // منتجات افتراضية تظهر لو قاعدة البيانات لسه فاضية
 const defaultProducts = [

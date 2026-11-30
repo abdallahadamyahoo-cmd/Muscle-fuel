@@ -3,86 +3,78 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MUSCLE FUEL | متجر المكملات الغذائية</title>
+    <title>MUSCLE FUEL | مكملات غذائية</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-    <!-- الشريط العلوي -->
+    <!-- النافبار -->
     <header class="navbar">
         <div class="logo">MUSCLE <span>FUEL</span></div>
-        <nav class="nav-actions">
-            <button id="lang-btn" class="btn-outline" onclick="toggleLanguage()">EN</button>
-            <button id="login-btn" class="btn-outline" data-i18n="login">تسجيل الدخول</button>
-            <button id="cart-btn" class="btn-primary">
-                <span data-i18n="cart">السلة</span> (<span id="cart-count">0</span>)
+        <div class="nav-actions">
+            <button id="langBtn" class="btn-outline" onclick="toggleLanguage()">English</button>
+            <a id="adminLink" href="admin.html" class="btn-outline" style="display:none; border-color:#22c55e; color:#22c55e; text-decoration:none;" data-i18n="adminBtn">لوحة التحكم</a>
+            <button id="authBtn" class="btn-outline" onclick="openAuthModal()" data-i18n="login">تسجيل الدخول</button>
+            <button class="btn-primary" onclick="openCartModal()">
+                <span data-i18n="cart">السلة</span> (<span id="cartCount">0</span>)
             </button>
-        </nav>
+        </div>
     </header>
 
-    <!-- واجهة الترحيب -->
+    <!-- الواجهة الرئيسية -->
     <section class="hero">
-        <h1 data-i18n="heroTitle">ابني فورمتك بأقوى المكملات الأصلية</h1>
-        <p data-i18n="heroSub">واي بروتين، كرياتين، وبري وورك أوت بأعلى جودة وتوصيل سريع لحد باب البيت</p>
+        <h1 data-i18n="heroTitle">وقود عضلاتك الحقيقي</h1>
+        <p data-i18n="heroSub">مكملات غذائية أصلية 100% بأعلى جودة وأفضل سعر في مصر</p>
     </section>
 
-    <!-- قوائم الأقسام -->
+    <!-- فلاتر الأقسام -->
     <section class="categories">
-        <button class="filter-btn active" data-category="all" data-i18n="catAll">جميع المنتجات</button>
-        <button class="filter-btn" data-category="protein" data-i18n="catProtein">بروتين</button>
-        <button class="filter-btn" data-category="creatine" data-i18n="catCreatine">كرياتين</button>
-        <button class="filter-btn" data-category="preworkout" data-i18n="catPre">مكملات الطاقة</button>
-        <button class="filter-btn" data-category="vitamins" data-i18n="catVitamins">فيتامينات وصحة</button>
+        <button class="filter-btn active" onclick="filterProducts('all', this)" data-i18n="catAll">الكل</button>
+        <button class="filter-btn" onclick="filterProducts('protein', this)" data-i18n="catProtein">بروتين</button>
+        <button class="filter-btn" onclick="filterProducts('creatine', this)" data-i18n="catCreatine">كرياتين</button>
+        <button class="filter-btn" onclick="filterProducts('preworkout', this)" data-i18n="catPre">باور</button>
+        <button class="filter-btn" onclick="filterProducts('vitamins', this)" data-i18n="catVit">فيتامينات</button>
     </section>
 
-    <!-- شبكة عرض المنتجات -->
-    <main class="products-container" id="products-list"></main>
+    <!-- شبكة المنتجات -->
+    <main class="products-grid" id="productsGrid"></main>
 
-    <!-- نافذة سلة المشتريات -->
-    <aside id="cart-modal" class="modal hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 data-i18n="cartTitle">سلة المشتريات</h2>
-                <button id="close-cart" class="close-btn">&times;</button>
-            </div>
-            <div id="cart-items" class="cart-items">
-                <p class="empty-msg" data-i18n="emptyCart">السلة فاضية حالياً</p>
-            </div>
-            <div class="cart-footer">
-                <div class="total-row">
-                    <span data-i18n="total">الإجمالي:</span>
-                    <span id="cart-total">0 ج.م</span>
-                </div>
-                <button id="checkout-btn" class="btn-primary full-width" data-i18n="checkout">إتمام الطلب (InstaPay)</button>
-            </div>
-        </div>
-    </aside>
-
-    <!-- نافذة تسجيل الدخول -->
-    <div id="auth-modal" class="modal hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 id="auth-title" data-i18n="login">تسجيل الدخول</h2>
-                <button id="close-auth" class="close-btn">&times;</button>
-            </div>
-            <form id="auth-form">
-                <input type="email" id="auth-email" data-i18n-placeholder="emailPlace" placeholder="البريد الإلكتروني" required>
-                <input type="password" id="auth-password" data-i18n-placeholder="passPlace" placeholder="كلمة المرور" required>
-                <button type="submit" class="btn-primary full-width" data-i18n="enterBtn">دخول</button>
-            </form>
-            <p class="switch-auth"><span data-i18n="noAccount">معندكش حساب؟</span> <a href="#" id="toggle-auth" data-i18n="registerNow">سجل حساب جديد</a></p>
-        </div>
-    </div>
-        <!-- الشريط السفلي وتوقيع المطور -->
+    <!-- الفوتر بتوقيعك -->
     <footer class="footer">
         <p data-i18n="rights">© 2026 MUSCLE FUEL. جميع الحقوق محفوظة.</p>
         <p class="dev-credit">
-            <span data-i18n="devBy">برمجة وتطوير</span> 
+            <span data-i18n="devBy">برمجة وتطوير</span>
             <a href="https://www.facebook.com/share/1ELXSJLX9T/" target="_blank" data-i18n="devName">عبدالله عاطف</a>
         </p>
     </footer>
 
+    <!-- نافذة السلة -->
+    <div id="cartModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeCartModal()">&times;</span>
+            <h2 data-i18n="yourCart">سلة المشتريات</h2>
+            <div id="cartItems"></div>
+            <div class="cart-total">
+                <strong data-i18n="total">الإجمالي:</strong> <span id="cartTotal">0</span> EGP
+            </div>
+            <button class="btn-primary" style="width:100%; margin-top:15px;" onclick="checkoutWhatsApp()" data-i18n="checkout">إتمام الطلب عبر واتساب</button>
+        </div>
+    </div>
 
-    <script src="app.js"></script>
+    <!-- نافذة تسجيل الدخول / إنشاء حساب -->
+    <div id="authModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeAuthModal()">&times;</span>
+            <h2 id="authTitle" data-i18n="login">تسجيل الدخول</h2>
+            <input type="email" id="userEmail" placeholder="Email / البريد الإلكتروني" style="width:100%;padding:12px;margin:10px 0;background:#0a0a0a;border:1px solid #333;color:#fff;border-radius:8px;box-sizing:border-box;">
+            <input type="password" id="userPass" placeholder="Password / كلمة المرور" style="width:100%;padding:12px;margin:10px 0;background:#0a0a0a;border:1px solid #333;color:#fff;border-radius:8px;box-sizing:border-box;">
+            <button class="btn-primary" style="width:100%; margin-top:10px;" onclick="submitAuth()" id="authSubmitBtn" data-i18n="login">تسجيل الدخول</button>
+            <p style="text-align:center; margin-top:15px; font-size:14px; color:#aaa;">
+                <span id="authSwitchText" data-i18n="noAccount">معندكش حساب؟</span>
+                <a href="#" style="color:#22c55e;" onclick="toggleAuthMode(event)" id="authSwitchLink" data-i18n="createAccount">إنشاء حساب جديد</a>
+            </p>
+        </div>
+    </div>
+
+    <script type="module" src="app.js"></script>
 </body>
 </html>

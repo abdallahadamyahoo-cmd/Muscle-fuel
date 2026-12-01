@@ -13,7 +13,7 @@ import {
     setPersistence,
     browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, onSnapshot, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyB8UQELMno6dAC5XzDVQaS-HzK3FK7dNTY",
@@ -29,16 +29,15 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// تثبيت تسجيل الدخول في المتصفح حتى بعد الريفريش
 setPersistence(auth, browserLocalPersistence).catch((err) => console.error(err));
 
-// 1. خانتين لإيميلات الأدمن (إنت وصاحب الموقع)
+// خانتين لإيميلات الأدمن (إنت وصاحب الموقع)
 const ADMIN_EMAILS = [
-    "abdallahadamyahoo@gmail.com", // إيميلك إنت (المبرمج)
-    "OWNER_EMAIL@gmail.com"        // حط إيميل صاحب الموقع هنا لما يعمله
+    "abdallahadamyahoo@gmail.com",
+    "OWNER_EMAIL@gmail.com"
 ];
 
-// 2. حط رقم واتساب المتجر بالصيغة الدولية من غير علامة + (مثال: 201012345678)
+// رقم واتساب المتجر بالصيغة الدولية بدون علامة +
 const WHATSAPP_NUMBER = "201000000000";
 
 const defaultProducts = [
@@ -93,10 +92,26 @@ let isPhoneMode = false;
 let currentUser = null;
 let confirmationResult = null;
 
-function saveCart() {
-    localStorage.setItem("muscle_fuel_cart", JSON.stringify(cart));
+function updateCartBadge() {
     const countEl = document.getElementById("cartCount");
     if (countEl) countEl.textContent = cart.length;
+}
+
+// حفظ السلة: في Firestore لو المستخدم مسجل دخول، وفي localStorage لو زائر
+async function saveCart() {
+    updateCartBadge();
+    if (currentUser) {
+        try {
+            await setDoc(doc(db, "carts", currentUser.uid), {
+                items: cart,
+                updatedAt: Date.now()
+            });
+        } catch (err) {
+            console.error("خطأ في حفظ السلة على الحساب:", err);
+        }
+    } else {
+        localStorage.setItem("muscle_fuel_cart", JSON.stringify(cart));
+    }
 }
 
 const translations = {
@@ -121,8 +136,8 @@ const translations = {
         haveAccount: "عندك حساب بالفعل؟",
         googleLogin: "المتابعة باستخدام Google",
         fbLogin: "المتابعة باستخدام Facebook",
-        usePhone: "الدخول برقم التلفون 📱",
-        useEmail: "الدخول بالبريد الإلكتروني ✉️",
+        usePhone: "الدخول برقم التلفون",
+        useEmail: "الدخول بالبريد الإلكتروني",
         sendCode: "إرسال كود التفعيل SMS",
         verifyCode: "تأكيد الكود والدخول",
         rights: "© 2026 MUSCLE FUEL. جميع الحقوق محفوظة.",
@@ -150,8 +165,8 @@ const translations = {
         haveAccount: "Already have an account?",
         googleLogin: "Continue with Google",
         fbLogin: "Continue with Facebook",
-        usePhone: "Sign in with Phone 📱",
-        useEmail: "Sign in with Email ✉️",
+        usePhone: "Sign in with Phone",
+        useEmail: "Sign in with Email",
         sendCode: "Send SMS Code",
         verifyCode: "Verify & Sign In",
         rights: "© 2026 MUSCLE FUEL. All rights reserved.",
@@ -172,7 +187,7 @@ window.addEventListener("DOMContentLoaded", () => {
         const el = document.getElementById(id);
         if (el) el.style.display = "none";
     });
-    saveCart();
+    updateCartBadge();
 });
 
 onSnapshot(collection(db, "products"), (snapshot) => {
@@ -184,7 +199,8 @@ onSnapshot(collection(db, "products"), (snapshot) => {
     renderProducts();
 });
 
-onAuthStateChanged(auth, (user) => {
+// مزامنة السلة تلقائياً عند تسجيل الدخول أو الخروج
+onAuthStateChanged(auth, async (user) => {
     currentUser = user;
     const authBtn = document.getElementById("authBtn");
     const adminLink = document.getElementById("adminLink");
@@ -197,14 +213,36 @@ onAuthStateChanged(auth, (user) => {
             adminEmail => adminEmail.toLowerCase() === user.email.toLowerCase()
         );
         adminLink.style.display = isAdmin ? "inline-block" : "none";
+
+        // جلب السلة المحفوظة على حساب المستخدم ودمجها مع أي منتجات أضافها قبل الدخول
+        try {
+            const cartRef = doc(db, "carts", user.uid);
+            const cartSnap = await getDoc(cartRef);
+            const cloudCart = cartSnap.exists() ? (cartSnap.data().items || []) : [];
+            const guestCart = JSON.parse(localStorage.getItem("muscle_fuel_cart")) || [];
+
+            if (guestCart.length > 0) {
+                cart = [...cloudCart, ...guestCart];
+                localStorage.removeItem("muscle_fuel_cart");
+                await setDoc(cartRef, { items: cart, updatedAt: Date.now() });
+            } else {
+                cart = cloudCart;
+            }
+        } catch (err) {
+            console.error("خطأ في تحميل سلة الحساب:", err);
+        }
+        updateCartBadge();
     } else {
         authBtn.textContent = translations[currentLang].login;
         authBtn.onclick = window.openAuthModal;
         adminLink.style.display = "none";
+
+        // عند تسجيل الخروج: تفريغ العرض والرجوع لسلة الزائر المحلية فقط
+        cart = JSON.parse(localStorage.getItem("muscle_fuel_cart")) || [];
+        updateCartBadge();
     }
 });
 
-// 1. تسجيل الدخول بحساب Google
 window.loginWithGoogle = async () => {
     try {
         const provider = new GoogleAuthProvider();
@@ -215,7 +253,6 @@ window.loginWithGoogle = async () => {
     }
 };
 
-// 2. تسجيل الدخول بحساب Facebook
 window.loginWithFacebook = async () => {
     try {
         const provider = new FacebookAuthProvider();
@@ -226,7 +263,6 @@ window.loginWithFacebook = async () => {
     }
 };
 
-// 3. التبديل بين الإيميل ورقم التلفون
 window.togglePhoneMode = (e) => {
     e.preventDefault();
     isPhoneMode = !isPhoneMode;
@@ -238,7 +274,6 @@ window.togglePhoneMode = (e) => {
         : translations[currentLang].usePhone;
 };
 
-// إرسال كود SMS لرقم التلفون
 window.sendPhoneCode = async () => {
     const phoneNumber = document.getElementById("userPhone").value.trim();
     if (!phoneNumber.startsWith("+")) {
@@ -253,16 +288,15 @@ window.sendPhoneCode = async () => {
         }
         confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
         document.getElementById("otpVerifyBox").style.display = "block";
-        alert("تم إرسال كود التفعيل في رسالة SMS!");
+        alert("تم إرسال كود التفعيل في رسالة SMS.");
     } catch (err) {
         alert("تأكد من تفعيل Phone في Firebase: " + err.message);
     }
 };
 
-// تأكيد كود SMS
 window.verifyPhoneCode = async () => {
     const code = document.getElementById("phoneOtpCode").value.trim();
-    if (!code || !confirmationResult) return alert("اكتب كود التفعيل المكون من 6 أرقام!");
+    if (!code || !confirmationResult) return alert("اكتب كود التفعيل المكون من 6 أرقام.");
 
     try {
         await confirmationResult.confirm(code);
@@ -344,16 +378,16 @@ window.filterProducts = (cat, btn) => {
     renderProducts();
 };
 
-window.addToCart = (id) => {
+window.addToCart = async (id) => {
     const item = products.find(p => p.id === id);
     if (!item) return;
     cart.push(item);
-    saveCart();
+    await saveCart();
 };
 
-window.removeFromCart = (index) => {
+window.removeFromCart = async (index) => {
     cart.splice(index, 1);
-    saveCart();
+    await saveCart();
     window.openCartModal();
 };
 
@@ -384,8 +418,8 @@ window.openCartModal = () => {
 window.closeCartModal = () => document.getElementById("cartModal").style.display = "none";
 
 window.checkoutWhatsApp = () => {
-    if (cart.length === 0) return alert(currentLang === "ar" ? "أضف منتجات للسلة أولاً!" : "Add products first!");
-    let msg = currentLang === "ar" ? "السلام عليكم، عاوز أطلب المنتجات دي من MUSCLE FUEL:\n" : "Hello, I want to order from MUSCLE FUEL:\n";
+    if (cart.length === 0) return alert(currentLang === "ar" ? "أضف منتجات للسلة أولاً." : "Add products first.");
+    let msg = currentLang === "ar" ? "السلام عليكم، أرغب في طلب المنتجات التالية من MUSCLE FUEL:\n" : "Hello, I want to order from MUSCLE FUEL:\n";
     let total = 0;
     cart.forEach(p => {
         total += Number(p.price);
@@ -410,7 +444,7 @@ window.toggleAuthMode = (e) => {
 window.submitAuth = async () => {
     const email = document.getElementById("userEmail").value.trim();
     const pass = document.getElementById("userPass").value;
-    if (!email || !pass) return alert("اكتب الإيميل والباسورد!");
+    if (!email || !pass) return alert("يرجى إدخال البريد الإلكتروني وكلمة المرور.");
 
     try {
         if (isSignupMode) {
@@ -441,5 +475,5 @@ window.toggleLanguage = () => {
     renderProducts();
 };
 
-saveCart();
+updateCartBadge();
 renderProducts();

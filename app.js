@@ -1,5 +1,18 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+    getAuth,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    signInWithPopup,
+    GoogleAuthProvider,
+    FacebookAuthProvider,
+    RecaptchaVerifier,
+    signInWithPhoneNumber,
+    signOut,
+    onAuthStateChanged,
+    setPersistence,
+    browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -16,10 +29,18 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// حط إيميلك هنا عشان زرار لوحة التحكم يظهرلك إنت بس لما تسجل دخول
-const ADMIN_EMAIL = "abdallahadamyahoo@gmail.com";
+// تثبيت تسجيل الدخول في المتصفح حتى بعد الريفريش
+setPersistence(auth, browserLocalPersistence).catch((err) => console.error(err));
 
-// منتجات افتراضية تظهر لو قاعدة البيانات لسه فاضية
+// 1. خانتين لإيميلات الأدمن (إنت وصاحب الموقع)
+const ADMIN_EMAILS = [
+    "abdallahadamyahoo@gmail.com", // إيميلك إنت (المبرمج)
+    "OWNER_EMAIL@gmail.com"        // حط إيميل صاحب الموقع هنا لما يعمله
+];
+
+// 2. حط رقم واتساب المتجر بالصيغة الدولية من غير علامة + (مثال: 201012345678)
+const WHATSAPP_NUMBER = "201000000000";
+
 const defaultProducts = [
     {
         id: "def1",
@@ -64,11 +85,19 @@ const defaultProducts = [
 ];
 
 let products = [...defaultProducts];
-let cart = [];
+let cart = JSON.parse(localStorage.getItem("muscle_fuel_cart")) || [];
 let currentLang = "ar";
 let currentCategory = "all";
 let isSignupMode = false;
+let isPhoneMode = false;
 let currentUser = null;
+let confirmationResult = null;
+
+function saveCart() {
+    localStorage.setItem("muscle_fuel_cart", JSON.stringify(cart));
+    const countEl = document.getElementById("cartCount");
+    if (countEl) countEl.textContent = cart.length;
+}
 
 const translations = {
     ar: {
@@ -90,6 +119,12 @@ const translations = {
         noAccount: "معندكش حساب؟",
         createAccount: "إنشاء حساب جديد",
         haveAccount: "عندك حساب بالفعل؟",
+        googleLogin: "المتابعة باستخدام Google",
+        fbLogin: "المتابعة باستخدام Facebook",
+        usePhone: "الدخول برقم التلفون 📱",
+        useEmail: "الدخول بالبريد الإلكتروني ✉️",
+        sendCode: "إرسال كود التفعيل SMS",
+        verifyCode: "تأكيد الكود والدخول",
         rights: "© 2026 MUSCLE FUEL. جميع الحقوق محفوظة.",
         devBy: "برمجة وتطوير",
         devName: "عبدالله عاطف"
@@ -113,6 +148,12 @@ const translations = {
         noAccount: "Don't have an account?",
         createAccount: "Create Account",
         haveAccount: "Already have an account?",
+        googleLogin: "Continue with Google",
+        fbLogin: "Continue with Facebook",
+        usePhone: "Sign in with Phone 📱",
+        useEmail: "Sign in with Email ✉️",
+        sendCode: "Send SMS Code",
+        verifyCode: "Verify & Sign In",
         rights: "© 2026 MUSCLE FUEL. All rights reserved.",
         devBy: "Developed by",
         devName: "Abdallah Atef"
@@ -126,7 +167,14 @@ const catLabels = {
     vitamins: { ar: "فيتامينات وصحة", en: "Health & Immunity" }
 };
 
-// الاستماع المباشر للمنتجات من Firestore
+window.addEventListener("DOMContentLoaded", () => {
+    ["authModal", "cartModal", "productModal"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = "none";
+    });
+    saveCart();
+});
+
 onSnapshot(collection(db, "products"), (snapshot) => {
     if (!snapshot.empty) {
         products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -136,7 +184,6 @@ onSnapshot(collection(db, "products"), (snapshot) => {
     renderProducts();
 });
 
-// مراقبة حالة تسجيل الدخول
 onAuthStateChanged(auth, (user) => {
     currentUser = user;
     const authBtn = document.getElementById("authBtn");
@@ -145,17 +192,85 @@ onAuthStateChanged(auth, (user) => {
     if (user) {
         authBtn.textContent = translations[currentLang].logout;
         authBtn.onclick = () => signOut(auth);
-        if (user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
-            adminLink.style.display = "inline-block";
-        } else {
-            adminLink.style.display = "none";
-        }
+        
+        const isAdmin = user.email && ADMIN_EMAILS.some(
+            adminEmail => adminEmail.toLowerCase() === user.email.toLowerCase()
+        );
+        adminLink.style.display = isAdmin ? "inline-block" : "none";
     } else {
         authBtn.textContent = translations[currentLang].login;
         authBtn.onclick = window.openAuthModal;
         adminLink.style.display = "none";
     }
 });
+
+// 1. تسجيل الدخول بحساب Google
+window.loginWithGoogle = async () => {
+    try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+        closeAuthModal();
+    } catch (err) {
+        alert("خطأ في تسجيل الدخول بجوجل: " + err.message);
+    }
+};
+
+// 2. تسجيل الدخول بحساب Facebook
+window.loginWithFacebook = async () => {
+    try {
+        const provider = new FacebookAuthProvider();
+        await signInWithPopup(auth, provider);
+        closeAuthModal();
+    } catch (err) {
+        alert("تأكد من تفعيل Facebook في Firebase أولاً: " + err.message);
+    }
+};
+
+// 3. التبديل بين الإيميل ورقم التلفون
+window.togglePhoneMode = (e) => {
+    e.preventDefault();
+    isPhoneMode = !isPhoneMode;
+    document.getElementById("emailAuthSection").style.display = isPhoneMode ? "none" : "block";
+    document.getElementById("emailSwitchRow").style.display = isPhoneMode ? "none" : "block";
+    document.getElementById("phoneAuthSection").style.display = isPhoneMode ? "block" : "none";
+    document.getElementById("phoneToggleLink").textContent = isPhoneMode
+        ? translations[currentLang].useEmail
+        : translations[currentLang].usePhone;
+};
+
+// إرسال كود SMS لرقم التلفون
+window.sendPhoneCode = async () => {
+    const phoneNumber = document.getElementById("userPhone").value.trim();
+    if (!phoneNumber.startsWith("+")) {
+        return alert("اكتب الرقم بالصيغة الدولية، مثال: +201012345678");
+    }
+
+    try {
+        if (!window.recaptchaVerifier) {
+            window.recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
+                size: "normal"
+            });
+        }
+        confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
+        document.getElementById("otpVerifyBox").style.display = "block";
+        alert("تم إرسال كود التفعيل في رسالة SMS!");
+    } catch (err) {
+        alert("تأكد من تفعيل Phone في Firebase: " + err.message);
+    }
+};
+
+// تأكيد كود SMS
+window.verifyPhoneCode = async () => {
+    const code = document.getElementById("phoneOtpCode").value.trim();
+    if (!code || !confirmationResult) return alert("اكتب كود التفعيل المكون من 6 أرقام!");
+
+    try {
+        await confirmationResult.confirm(code);
+        closeAuthModal();
+    } catch (err) {
+        alert("الكود غير صحيح: " + err.message);
+    }
+};
 
 function renderProducts() {
     const grid = document.getElementById("productsGrid");
@@ -166,15 +281,15 @@ function renderProducts() {
         const desc = currentLang === "ar" ? (p.descAr || "") : (p.descEn || "");
         const catText = catLabels[p.category] ? catLabels[p.category][currentLang] : p.category;
         const imgHtml = p.img
-            ? `<img src="${p.img}" alt="${name}" style="width:100%;height:200px;object-fit:cover;border-radius:10px;margin-bottom:12px;">`
-            : `<div style="height:180px;display:flex;align-items:center;justify-content:center;color:#22c55e;font-size:24px;font-weight:bold;letter-spacing:1px;">${p.category.toUpperCase()}</div>`;
+            ? `<img src="${p.img}" alt="${name}" onclick="openProductModal('${p.id}')" style="width:100%;height:200px;object-fit:cover;border-radius:10px;margin-bottom:12px;cursor:pointer;">`
+            : `<div onclick="openProductModal('${p.id}')" style="height:180px;display:flex;align-items:center;justify-content:center;color:#22c55e;font-size:24px;font-weight:bold;letter-spacing:1px;cursor:pointer;">${p.category.toUpperCase()}</div>`;
 
         return `
             <div class="product-card">
                 <span class="badge">${catText}</span>
                 ${imgHtml}
-                <h3>${name}</h3>
-                <p>${desc}</p>
+                <h3 onclick="openProductModal('${p.id}')" style="cursor:pointer;">${name}</h3>
+                <p style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${desc}</p>
                 <div class="card-footer">
                     <span class="price">${Number(p.price).toLocaleString()} EGP</span>
                     <button class="add-to-cart-btn" onclick="addToCart('${p.id}')">${translations[currentLang].addToCart}</button>
@@ -183,6 +298,44 @@ function renderProducts() {
         `;
     }).join("");
 }
+
+window.openProductModal = (id) => {
+    const p = products.find(item => item.id === id);
+    if (!p) return;
+
+    const modal = document.getElementById("productModal");
+    if (!modal) return;
+
+    const content = modal.querySelector(".modal-content");
+    content.style.textAlign = currentLang === "ar" ? "right" : "left";
+
+    const name = currentLang === "ar" ? p.nameAr : p.nameEn;
+    const desc = currentLang === "ar" ? (p.descAr || "لا يوجد وصف إضافي") : (p.descEn || "No additional description");
+    const catText = catLabels[p.category] ? catLabels[p.category][currentLang] : p.category;
+
+    document.getElementById("productDetailImg").innerHTML = p.img
+        ? `<img src="${p.img}" alt="${name}" style="width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:#0a0a0a;">`
+        : `<div style="height:160px;background:#0a0a0a;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#22c55e;font-size:28px;font-weight:bold;">${p.category.toUpperCase()}</div>`;
+
+    document.getElementById("productDetailCat").textContent = catText;
+    document.getElementById("productDetailName").textContent = name;
+    document.getElementById("productDetailDesc").textContent = desc;
+    document.getElementById("productDetailPrice").textContent = `${Number(p.price).toLocaleString()} EGP`;
+
+    const addBtn = document.getElementById("productDetailAddBtn");
+    addBtn.textContent = translations[currentLang].addToCart;
+    addBtn.onclick = () => {
+        window.addToCart(p.id);
+        window.closeProductModal();
+    };
+
+    modal.style.display = "block";
+};
+
+window.closeProductModal = () => {
+    const modal = document.getElementById("productModal");
+    if (modal) modal.style.display = "none";
+};
 
 window.filterProducts = (cat, btn) => {
     currentCategory = cat;
@@ -195,7 +348,13 @@ window.addToCart = (id) => {
     const item = products.find(p => p.id === id);
     if (!item) return;
     cart.push(item);
-    document.getElementById("cartCount").textContent = cart.length;
+    saveCart();
+};
+
+window.removeFromCart = (index) => {
+    cart.splice(index, 1);
+    saveCart();
+    window.openCartModal();
 };
 
 window.openCartModal = () => {
@@ -209,9 +368,12 @@ window.openCartModal = () => {
         itemsDiv.innerHTML = cart.map((item, idx) => {
             total += Number(item.price);
             const name = currentLang === "ar" ? item.nameAr : item.nameEn;
-            return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #222;">
+            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #222;">
                 <span>${name}</span>
-                <span style="color:#22c55e;">${item.price} EGP</span>
+                <div>
+                    <span style="color:#22c55e;margin-left:10px;">${item.price} EGP</span>
+                    <button onclick="removeFromCart(${idx})" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:2px 8px;cursor:pointer;">&times;</button>
+                </div>
             </div>`;
         }).join("");
     }
@@ -230,7 +392,7 @@ window.checkoutWhatsApp = () => {
         msg += `- ${currentLang === "ar" ? p.nameAr : p.nameEn} (${p.price} EGP)\n`;
     });
     msg += `\nTotal: ${total} EGP`;
-    window.open(`https://wa.me/201000000000?text=${encodeURIComponent(msg)}`, "_blank");
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank");
 };
 
 window.openAuthModal = () => document.getElementById("authModal").style.display = "block";
@@ -279,4 +441,5 @@ window.toggleLanguage = () => {
     renderProducts();
 };
 
+saveCart();
 renderProducts();
